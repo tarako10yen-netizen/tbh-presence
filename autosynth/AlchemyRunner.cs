@@ -15,12 +15,13 @@ namespace TbhAutoSynth;
 internal sealed class AlchemyRunner
 {
     internal enum TickResult { InProgress, Done }
-    private enum Step { Recipe, SelectAll, EnableContinuous, Trigger, Settle, Finished }
+    private enum Step { Recipe, SelectAll, EnableContinuous, Trigger, Settle, Restore, Finished }
 
     private const int MaxRecipeAttempts = 8;
 
     private Step _step;
     private int _recipeAttempts;
+    private int _restoreAttempts;
     private int _selectAllAttempts;
     private int _corrodedThisCycle;
     private float _phaseEnteredAt;
@@ -45,6 +46,7 @@ internal sealed class AlchemyRunner
     {
         _step = Step.Recipe;
         _recipeAttempts = 0;
+        _restoreAttempts = 0;
         _selectAllAttempts = 0;
         _corrodedThisCycle = 0;
         _triggeredAt = 0f;       // ← 念のため追記
@@ -75,6 +77,8 @@ internal sealed class AlchemyRunner
                     return TickTrigger(cube, loud, ref nextDelay);
                 case Step.Settle:
                     return TickSettle(cube, loud, ref nextDelay);
+                case Step.Restore:
+                    return TickRestore(loud, ref nextDelay);
                 default:
                     return Finish(loud);
             }
@@ -100,6 +104,7 @@ internal sealed class AlchemyRunner
         if (GameInterop.TrySelectMainRecipe(ERecipeType.CORROSION, out detail))
         {
             AutoSynthPlugin.Logger.LogInfo("corrosion phase: " + detail);
+            _recipeSwitched = true;
             CloseRecipeDropdown();
             _step = Step.SelectAll;
             nextDelay = AutoSynthPlugin.AfterFillDelay;
@@ -222,7 +227,8 @@ internal sealed class AlchemyRunner
     if (_confirmClicked)
     {
         if (loud) AutoSynthPlugin.Logger.LogInfo("corrosion phase: result confirmed and closed");
-        return Finish(loud);
+        _step = Step.Restore;
+        return TickResult.InProgress;
     }
 
     // 対象アイテムが0個で結果ポップアップが出なかった場合のフォールバック（4秒待機）
@@ -233,7 +239,8 @@ internal sealed class AlchemyRunner
         if (!running)
         {
             if (loud) AutoSynthPlugin.Logger.LogInfo("corrosion phase: no items to corrode, moving on");
-            return Finish(loud);
+            _step = Step.Restore;
+            return TickResult.InProgress;
         }
     }
 
@@ -241,6 +248,29 @@ internal sealed class AlchemyRunner
     return TickResult.InProgress;
     }
 
+    private TickResult TickRestore(bool loud, ref float nextDelay)
+    {
+    if (!_recipeSwitched)
+        return Finish(loud);
+
+    if (_restoreAttempts >= 8)
+    {
+        CloseRecipeDropdown();
+        return Finish(loud);
+    }
+
+    _restoreAttempts++;
+    if (TrySelectMainRecipe(ERecipeType.SYNTHESIS, ref nextDelay, out var reason))
+    {
+        CloseRecipeDropdown();
+        return Finish(loud);
+    }
+
+    if (loud)
+        Plugin.Log.LogInfo($"[AlchemyRunner] Restore SYNTHESIS retry {_restoreAttempts}: {reason}");
+    return TickResult.InProgress;
+    }
+    
     private static ComboBoxButton MainRecipeCombo()
     {
         var cube = UnityEngine.Object.FindObjectOfType<UI_Cube>(true);
