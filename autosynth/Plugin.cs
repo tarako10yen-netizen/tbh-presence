@@ -336,8 +336,8 @@ public class AutoSynthPlugin : BasePlugin
 public class AutoSynthBehaviour : MonoBehaviour
 {
     private enum LoopMode { Off, Armed, OneShot }
-    private enum Phase { Idle, Fill, Synth, Clear, Chest, Rune, Alchemy, Offering, Soulstone }
-    private enum CycleStep { Alchemy, Offering, Synthesis, Chest, Rune, Soulstone }
+    private enum Phase { Idle, Fill, Synth, Clear, Chest, Stash, Rune, Alchemy, Offering, Soulstone }
+    private enum CycleStep { Alchemy, Offering, Synthesis, Chest, Stash, Rune, Soulstone }
     private enum TypeSelectResult { Pending, Selected, Unavailable }
 
     // Game UI (UIManager / EventSystem / stage HUD) is not reliable right after
@@ -366,6 +366,7 @@ public class AutoSynthBehaviour : MonoBehaviour
     private bool _loggedCubeOpenFailed;
     private int _cubePanelClicks;
     private readonly ChestOpenRunner _chests;
+    private readonly StashStoreRunner _stash;
     private readonly RuneUpgradeRunner _runes;
     private readonly AlchemyRunner _alchemy;
     private readonly OfferingRunner _offering;
@@ -390,6 +391,7 @@ public class AutoSynthBehaviour : MonoBehaviour
     public AutoSynthBehaviour(IntPtr ptr) : base(ptr)
     {
         _chests = new ChestOpenRunner();
+        _stash = new StashStoreRunner();
         _runes = new RuneUpgradeRunner(GameInterop.Click);
         _alchemy = new AlchemyRunner();
         _offering = new OfferingRunner();
@@ -534,6 +536,7 @@ public class AutoSynthBehaviour : MonoBehaviour
         _mode = on ? LoopMode.Armed : LoopMode.Off;
         _cycles = 0;
         _chests.ResetSession();
+        _stash.ResetSession();
         _runes.ResetSession();
         _alchemy.ResetSession();
         _offering.ResetSession();
@@ -672,7 +675,11 @@ public class AutoSynthBehaviour : MonoBehaviour
         // opened next, Offering spends coins before Alchemy melts the junk that fell
         // out of the chests. Both Cube phases return to Synthesis for the next step.
         if (AutoSynthPlugin.AutoConsumeSoulstone) list.Add(CycleStep.Soulstone);
-        if (AutoSynthPlugin.AutoOpenChest) list.Add(CycleStep.Chest);
+        if (AutoSynthPlugin.AutoOpenChest)
+        {
+            list.Add(CycleStep.Chest);
+            list.Add(CycleStep.Stash);
+        }
         if (AutoSynthPlugin.AutoOffering) list.Add(CycleStep.Offering);
         if (AutoSynthPlugin.AutoAlchemy) list.Add(CycleStep.Alchemy);
         if (AutoSynthPlugin.EnableSynthesis) list.Add(CycleStep.Synthesis);
@@ -695,6 +702,9 @@ public class AutoSynthBehaviour : MonoBehaviour
                 break;
             case CycleStep.Chest:
                 StartChestPhase(loud);
+                break;
+            case CycleStep.Stash:
+                StartStashPhase(loud);
                 break;
             case CycleStep.Rune:
                 StartRunePhase(loud);
@@ -746,6 +756,14 @@ public class AutoSynthBehaviour : MonoBehaviour
         if (loud) AutoSynthPlugin.Logger.LogInfo($"cycle {_cycles}: starting chest phase");
     }
 
+    void StartStashPhase(bool loud)
+    {
+        _stash.BeginPhase();
+        _phase = Phase.Stash;
+        _nextTick = Time.unscaledTime + AutoSynthPlugin.AfterFillDelay;
+        if (loud) AutoSynthPlugin.Logger.LogInfo($"cycle {_cycles}: starting stash phase");
+    }
+    
     void StartAlchemyPhase(bool loud)
     {
         _alchemy.BeginPhase();
@@ -815,6 +833,21 @@ public class AutoSynthBehaviour : MonoBehaviour
                     _nextStatusWrite = 0f;
                     AdvanceAfterStep(loud || _chests.LastOpens > 0,
                         "chest opens this cycle: " + _chests.LastOpens);
+                }
+                else
+                    _nextTick = Time.unscaledTime + delay;
+                return;
+            }
+
+            if (_phase == Phase.Stash)
+            {
+                var loud = _cycles < 2 || _cycles % 20 == 0;
+                var result = _stash.Tick(loud, out float delay);
+                if (result == StashStoreRunner.TickResult.Done)
+                {
+                    _nextStatusWrite = 0f;
+                    AdvanceAfterStep(loud || _stash.LastStored > 0,
+                        "stash store runs this cycle: " + _stash.LastStored);
                 }
                 else
                     _nextTick = Time.unscaledTime + delay;
