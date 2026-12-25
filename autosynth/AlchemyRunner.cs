@@ -240,8 +240,10 @@ internal sealed class AlchemyRunner
         bool running = progress != null && progress.gameObject.activeInHierarchy;
         if (!running)
         {
-            if (loud) AutoSynthPlugin.Logger.LogInfo("corrosion phase: no items to corrode, moving on");
+            if (loud) AutoSynthPlugin.Logger.LogInfo("corrosion phase: no items to corrode, cancelling and moving on");
+            GameInterop.Click(cube.toggleButton_Trigger, "corrosion cancel", loud);
             _step = Step.Restore;
+            nextDelay = AutoSynthPlugin.AfterFillDelay;
             return TickResult.InProgress;
         }
     }
