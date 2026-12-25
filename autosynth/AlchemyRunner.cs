@@ -117,42 +117,34 @@ internal sealed class AlchemyRunner
 
     private TickResult TickEnableContinuous(UI_Cube cube, bool loud, ref float nextDelay)
     {
-        if (cube == null)
-        {
-            return Finish(loud);
-        }
+    if (cube == null) return Finish(loud);
 
-        var autoToggle = cube._autoTriggerToggle;
-        if (autoToggle != null && autoToggle.gameObject.activeInHierarchy)
-        {
-            // ToggleButtonを継承している場合はIsOnで状態を確認し、OFFならクリックしてONにする
-            var tb = autoToggle.TryCast<ToggleButton>();
-            if (tb != null)
-            {
-                if (!GameInterop.IsOn(tb))
-                {
-                    GameInterop.Click(tb, "continuous toggle (_autoTriggerToggle)", loud);
-                }
-                else if (loud)
-                {
-                    AutoSynthPlugin.Logger.LogInfo("corrosion phase: continuous toggle is already ON");
-                }
-            }
-            else
-            {
-                var btn = autoToggle.TryCast<ButtonBase>();
-                if (btn != null)
-                    GameInterop.Click(btn, "continuous toggle (_autoTriggerToggle)", loud);
-            }
-        }
-        else
-        {
-            AutoSynthPlugin.Logger.LogWarning("corrosion phase: _autoTriggerToggle not found or inactive");
-        }
+    var toggle = cube._autoTriggerToggle;
+    var twoState = toggle != null ? toggle._button : null;
 
-        _step = Step.Trigger;
-        nextDelay = AutoSynthPlugin.AfterFillDelay;
-        return TickResult.InProgress;
+    if (twoState != null && twoState.gameObject.activeInHierarchy)
+    {
+        // _onObject が非アクティブ、または _offObject がアクティブなら「単発(OFF)」と判定してクリックする
+        bool isOn = (twoState._onObject != null && twoState._onObject.activeSelf)
+                 || (twoState._offObject != null && !twoState._offObject.activeSelf);
+
+        if (!isOn)
+        {
+            GameInterop.Click(twoState, "continuous toggle", loud);
+        }
+        else if (loud)
+        {
+            AutoSynthPlugin.Logger.LogInfo("corrosion phase: continuous toggle is already ON");
+        }
+    }
+    else
+    {
+        AutoSynthPlugin.Logger.LogWarning("corrosion phase: _autoTriggerToggle or _button not found or inactive");
+    }
+
+    _step = Step.Trigger;
+    nextDelay = AutoSynthPlugin.AfterFillDelay;
+    return TickResult.InProgress;
     }
 
     private TickResult TickTrigger(UI_Cube cube, bool loud, ref float nextDelay)
