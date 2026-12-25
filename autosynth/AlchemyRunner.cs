@@ -15,7 +15,7 @@ namespace TbhAutoSynth;
 internal sealed class AlchemyRunner
 {
     internal enum TickResult { InProgress, Done }
-    private enum Step { Recipe, EnableContinuous, Trigger, Settle, Finished }
+    private enum Step { Recipe, SelectAll, EnableContinuous, Trigger, Settle, Finished }
 
     private const int MaxRecipeAttempts = 8;
 
