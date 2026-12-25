@@ -659,6 +659,37 @@ internal static class GameInterop
         catch { return false; }
     }
 
+    internal static bool TrySelectAutoFillAll(bool loud)
+    {
+    Resolve();
+    if (_pAutoFillCategory == null) return false;
+
+    var buttons = Object.FindObjectsOfType<AutoFillCategoryChangerButton>(true);
+    foreach (var btn in buttons)
+    {
+        if (btn == null) continue;
+        object val;
+        try { val = _pAutoFillCategory.GetValue(btn); }
+        catch { continue; }
+
+        if (val == null) continue;
+
+        bool isAll = string.Equals(val.ToString(), "All", StringComparison.OrdinalIgnoreCase);
+        if (!isAll)
+        {
+            try { isAll = Convert.ToInt32(val) == 0; }
+            catch { }
+        }
+
+        if (isAll)
+        {
+            Click(btn, "auto-fill category ALL", loud);
+            return true;
+        }
+    }
+    return false;
+    }
+
     // UI_Main keeps stable button_* names across patches; only the wrapper type
     // (`byj` @1.4.2, was `byi` @1.4.0, `bds` @1.3.2) is obfuscated. BepInEx interop exposes
     // IL2CPP instance fields as properties, so resolve via GetProperty (not GetField).
