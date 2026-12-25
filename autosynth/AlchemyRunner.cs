@@ -2,6 +2,7 @@ using System;
 using TaskbarHero;
 using TaskbarHero.Data;
 using TaskbarHero.UI;
+using TS;
 using UnityEngine;
 
 namespace TbhAutoSynth;
