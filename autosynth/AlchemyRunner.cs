@@ -22,6 +22,8 @@ internal sealed class AlchemyRunner
     private int _recipeAttempts;
     private int _corrodedThisCycle;
     private float _phaseEnteredAt;
+    private float _triggeredAt;
+    private bool _confirmClicked;
 
     internal int LastAlchemized { get; private set; }
 
