@@ -22,6 +22,7 @@ internal sealed class AlchemyRunner
     private Step _step;
     private int _recipeAttempts;
     private int _restoreAttempts;
+    private bool _recipeSwitched;
     private int _selectAllAttempts;
     private int _corrodedThisCycle;
     private float _phaseEnteredAt;
@@ -47,6 +48,7 @@ internal sealed class AlchemyRunner
         _step = Step.Recipe;
         _recipeAttempts = 0;
         _restoreAttempts = 0;
+        _recipeSwitched = false;
         _selectAllAttempts = 0;
         _corrodedThisCycle = 0;
         _triggeredAt = 0f;       // ← 念のため追記
@@ -253,21 +255,31 @@ internal sealed class AlchemyRunner
     if (!_recipeSwitched)
         return Finish(loud);
 
-    if (_restoreAttempts >= 8)
-    {
-        CloseRecipeDropdown();
-        return Finish(loud);
-    }
-
     _restoreAttempts++;
-    if (TrySelectMainRecipe(ERecipeType.SYNTHESIS, ref nextDelay, out var reason))
+    if (_restoreAttempts == 1)
     {
+        OpenRecipeDropdown();
+        nextDelay = AutoSynthPlugin.AfterFillDelay;
+        return TickResult.InProgress;
+    }
+
+    string detail;
+    if (GameInterop.TrySelectMainRecipe(ERecipeType.SYNTHESIS, out detail))
+    {
+        AutoSynthPlugin.Logger.LogInfo("corrosion phase: restored " + detail);
         CloseRecipeDropdown();
         return Finish(loud);
     }
 
-    if (loud)
-        Plugin.Log.LogInfo($"[AlchemyRunner] Restore SYNTHESIS retry {_restoreAttempts}: {reason}");
+    if (_restoreAttempts >= MaxRecipeAttempts)
+    {
+        AutoSynthPlugin.Logger.LogWarning($"corrosion phase: failed to restore SYNTHESIS ({detail})");
+        CloseRecipeDropdown();
+        return Finish(loud);
+    }
+
+    OpenRecipeDropdown();
+    nextDelay = AutoSynthPlugin.AfterFillDelay;
     return TickResult.InProgress;
     }
     
