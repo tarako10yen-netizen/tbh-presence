@@ -683,8 +683,21 @@ internal static class GameInterop
 
         if (isAll)
         {
-            Click(btn, "auto-fill category ALL", loud);
-            return true;
+            var innerBtnBase = btn.GetComponent<ButtonBase>() ?? btn.GetComponentInChildren<ButtonBase>(true);
+            if (innerBtnBase != null)
+            {
+                Click(innerBtnBase, "auto-fill category ALL", loud);
+                return true;
+            }
+            var unityBtn = btn.GetComponent<UnityEngine.UI.Button>() ?? btn.GetComponentInChildren<UnityEngine.UI.Button>(true);
+            if (unityBtn != null && unityBtn.onClick != null)
+            {
+                unityBtn.onClick.Invoke();
+                if (loud) AutoSynthPlugin.Logger.LogInfo("clicked auto-fill category ALL (+unity onClick)");
+                return true;
+            }
+            AutoSynthPlugin.Logger.LogWarning("auto-fill category ALL: clickable button not found on AutoFillCategoryChangerButton");
+            return false;
         }
     }
     return false;
