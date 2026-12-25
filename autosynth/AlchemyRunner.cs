@@ -50,7 +50,7 @@ internal sealed class AlchemyRunner
     {
         nextDelay = Math.Max(0.5f, AutoSynthPlugin.AfterFillDelay);
 
-        if (Time.unscaledTime - _phaseEnteredAt >= 45f)
+        if (Time.unscaledTime - _phaseEnteredAt >= 180f)
         {
             AutoSynthPlugin.Logger.LogWarning($"corrosion phase: timed out at step={_step}");
             return Finish(loud);
@@ -67,7 +67,7 @@ internal sealed class AlchemyRunner
                 case Step.Trigger:
                     return TickTrigger(cube, loud, ref nextDelay);
                 case Step.Settle:
-                    return TickSettle(loud, ref nextDelay);
+                    return TickSettle(cube, loud, ref nextDelay);
                 default:
                     return Finish(loud);
             }
