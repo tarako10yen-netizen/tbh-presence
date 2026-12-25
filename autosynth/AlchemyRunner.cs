@@ -196,6 +196,16 @@ internal sealed class AlchemyRunner
     {
     if (cube == null) return Finish(loud);
 
+    // ★追加：キューブのスロットに入っているアイテム数を確認（0個ならトリガーを押さずにRestoreへ進む）
+    int filled = GameInterop.CubeFilledCount(cube, out _);
+    if (filled <= 0)
+    {
+        AutoSynthPlugin.Logger.LogInfo("corrosion phase: 0 items in cube, skipping trigger and restoring synthesis");
+        _step = Step.Restore;
+        nextDelay = 0.2f;
+        return TickResult.InProgress;
+    }
+
     AutoSynthPlugin.Logger.LogInfo("corrosion phase: starting continuous corrosion");
     GameInterop.Click(cube.toggleButton_Trigger, "corrosion trigger", loud);
     _corrodedThisCycle++;
