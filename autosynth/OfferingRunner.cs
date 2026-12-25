@@ -118,7 +118,8 @@ internal sealed class OfferingRunner
         }
 
         var autoFillBtn = FindAutoFillButton(cube);
-        if (autoFillBtn == null || !autoFillBtn.gameObject.activeInHierarchy || !GameInterop.IsOn(autoFillBtn))
+        if (autoFillBtn == null || !autoFillBtn.gameObject.activeInHierarchy ||
+            (autoFillBtn is ToggleButton toggleBtn && !GameInterop.IsOn(toggleBtn)))
         {
             AutoSynthPlugin.Logger.LogInfo("offering: 自動入力ボタンが押せないため終了します");
             _step = Step.Restore;
