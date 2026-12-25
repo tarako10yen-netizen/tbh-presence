@@ -204,17 +204,19 @@ internal sealed class OfferingRunner
         return null;
     }
 
-    private static TS.ComboBoxButton MainRecipeCombo()
+    private static void OpenRecipeDropdown()
     {
         var cube = UnityEngine.Object.FindObjectOfType<UI_Cube>(true);
-        return cube != null ? cube.m_mainRecipeToggleBtn : null;
+        if (cube != null)
+            GameInterop.OpenComboBox(cube.m_mainRecipeToggleBtn, "main recipe dropdown (open)");
     }
 
-    private static void OpenRecipeDropdown()
-        => GameInterop.OpenComboBox(MainRecipeCombo(), "main recipe dropdown (open)");
-
     private static void CloseRecipeDropdown()
-        => GameInterop.CloseComboBox(MainRecipeCombo(), "main recipe dropdown (close)");
+    {
+        var cube = UnityEngine.Object.FindObjectOfType<UI_Cube>(true);
+        if (cube != null)
+            GameInterop.CloseComboBox(cube.m_mainRecipeToggleBtn, "main recipe dropdown (close)");
+    }
 
     private TickResult Finish(bool loud)
     {
