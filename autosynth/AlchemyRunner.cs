@@ -21,6 +21,7 @@ internal sealed class AlchemyRunner
 
     private Step _step;
     private int _recipeAttempts;
+    private int _selectAllAttempts;
     private int _corrodedThisCycle;
     private float _phaseEnteredAt;
     private float _triggeredAt;
@@ -44,6 +45,7 @@ internal sealed class AlchemyRunner
     {
         _step = Step.Recipe;
         _recipeAttempts = 0;
+        _selectAllAttempts = 0;
         _corrodedThisCycle = 0;
         _triggeredAt = 0f;       // ← 念のため追記
         _confirmClicked = false; // ← 念のため追記
@@ -65,6 +67,8 @@ internal sealed class AlchemyRunner
             {
                 case Step.Recipe:
                     return TickRecipe(loud, ref nextDelay);
+                case Step.SelectAll:
+                    return TickSelectAll(cube, loud, ref nextDelay);
                 case Step.EnableContinuous:
                     return TickEnableContinuous(cube, loud, ref nextDelay);
                 case Step.Trigger:
@@ -97,7 +101,7 @@ internal sealed class AlchemyRunner
         {
             AutoSynthPlugin.Logger.LogInfo("corrosion phase: " + detail);
             CloseRecipeDropdown();
-            _step = Step.EnableContinuous;
+            _step = Step.SelectAll;
             nextDelay = AutoSynthPlugin.AfterFillDelay;
             return TickResult.InProgress;
         }
@@ -120,6 +124,35 @@ internal sealed class AlchemyRunner
         return TickResult.InProgress;
     }
 
+    private TickResult TickSelectAll(UI_Cube cube, bool loud, ref float nextDelay)
+    {
+        if (cube == null || cube._autoFillCategoryComboBoxButton == null || !cube._autoFillCategoryComboBoxButton.gameObject.activeInHierarchy)
+        {
+            _step = Step.EnableContinuous;
+            return TickResult.InProgress;
+        }
+
+        _selectAllAttempts++;
+        if (_selectAllAttempts == 1)
+        {
+            GameInterop.OpenComboBox(cube._autoFillCategoryComboBoxButton, "autofill category (open)");
+            nextDelay = AutoSynthPlugin.AfterFillDelay;
+            return TickResult.InProgress;
+        }
+
+        if (GameInterop.TrySelectAutoFillAll(loud) || _selectAllAttempts >= 4)
+        {
+            GameInterop.CloseComboBox(cube._autoFillCategoryComboBoxButton, "autofill category (close)");
+            _step = Step.EnableContinuous;
+            nextDelay = AutoSynthPlugin.AfterFillDelay;
+            return TickResult.InProgress;
+        }
+
+        GameInterop.OpenComboBox(cube._autoFillCategoryComboBoxButton, "autofill category (open)");
+        nextDelay = AutoSynthPlugin.AfterFillDelay;
+        return TickResult.InProgress;
+    }
+    
     private TickResult TickEnableContinuous(UI_Cube cube, bool loud, ref float nextDelay)
     {
     if (cube == null) return Finish(loud);
