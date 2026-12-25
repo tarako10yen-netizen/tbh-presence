@@ -44,6 +44,8 @@ internal sealed class AlchemyRunner
         _step = Step.Recipe;
         _recipeAttempts = 0;
         _corrodedThisCycle = 0;
+        _triggeredAt = 0f;       // ← 念のため追記
+        _confirmClicked = false; // ← 念のため追記
     }
 
     internal TickResult Tick(UI_Cube cube, bool loud, out float nextDelay)
