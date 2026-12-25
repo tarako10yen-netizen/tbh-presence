@@ -4,7 +4,6 @@ using TaskbarHero.Data;
 using TaskbarHero.UI;
 using UnityEngine;
 using TS;
-using UnityEngine.UI;
 
 namespace TbhAutoSynth;
 
@@ -119,7 +118,7 @@ internal sealed class OfferingRunner
         }
 
         var autoFillBtn = FindAutoFillButton(cube);
-        if (autoFillBtn == null || !autoFillBtn.interactable)
+        if (autoFillBtn == null || !autoFillBtn.gameObject.activeInHierarchy || !GameInterop.IsOn(autoFillBtn))
         {
             AutoSynthPlugin.Logger.LogInfo("offering: 自動入力ボタンが押せないため終了します");
             _step = Step.Restore;
@@ -188,10 +187,10 @@ internal sealed class OfferingRunner
     }
 
     // UI_Cube配下から「自動入力」ボタンを取得
-    private static Button FindAutoFillButton(UI_Cube cube)
+    private static ButtonBase FindAutoFillButton(UI_Cube cube)
     {
         if (cube == null) return null;
-        foreach (var btn in cube.GetComponentsInChildren<Button>(false))
+        foreach (var btn in cube.GetComponentsInChildren<ButtonBase>(false))
         {
             if (btn == null || !btn.gameObject.activeInHierarchy) continue;
             string name = btn.name;
