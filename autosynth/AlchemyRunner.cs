@@ -149,24 +149,58 @@ internal sealed class AlchemyRunner
 
     private TickResult TickTrigger(UI_Cube cube, bool loud, ref float nextDelay)
     {
-        if (cube == null)
+    if (cube == null) return Finish(loud);
+
+    AutoSynthPlugin.Logger.LogInfo("corrosion phase: starting continuous corrosion");
+    GameInterop.Click(cube.toggleButton_Trigger, "corrosion trigger", loud);
+    _corrodedThisCycle++;
+    _triggeredAt = Time.unscaledTime;
+    _confirmClicked = false;
+    _step = Step.Settle;
+    nextDelay = 1.0f;
+    return TickResult.InProgress;
+    }
+
+    private TickResult TickSettle(UI_Cube cube, bool loud, ref float nextDelay)
+    {
+    if (cube == null) return Finish(loud);
+
+    var popup = cube._autoTriggerResultPopup;
+    var root = popup != null ? popup._rootObject : null;
+    bool popupVisible = root != null && root.activeInHierarchy;
+
+    if (popupVisible)
+    {
+        if (!_confirmClicked && popup._confirmButton != null)
         {
-            return Finish(loud);
+            GameInterop.Click(popup._confirmButton, "corrosion result confirm", loud);
+            _confirmClicked = true;
         }
-
-        AutoSynthPlugin.Logger.LogInfo("corrosion phase: starting continuous corrosion");
-        GameInterop.Click(cube.toggleButton_Trigger, "corrosion trigger", loud);
-        _corrodedThisCycle++;
-
-        _step = Step.Settle;
-        nextDelay = AutoSynthPlugin.AfterSynthDelay;
+        nextDelay = 0.5f;
         return TickResult.InProgress;
     }
 
-    private TickResult TickSettle(bool loud, ref float nextDelay)
+    // 確認ボタンを押した後にポップアップが閉じたら完了
+    if (_confirmClicked)
     {
-        // ゲーム側の「連続」機能で自動腐食が走るため、トリガーを押した後は完了とする
+        if (loud) AutoSynthPlugin.Logger.LogInfo("corrosion phase: result confirmed and closed");
         return Finish(loud);
+    }
+
+    // 対象アイテムが0個で結果ポップアップが出なかった場合のフォールバック（4秒待機）
+    if (Time.unscaledTime - _triggeredAt >= 4.0f)
+    {
+        var progress = cube._autoSynthesisProgress;
+        bool running = progress != null && progress.gameObject.activeInHierarchy;
+        if (!running)
+        {
+            if (loud) AutoSynthPlugin.Logger.LogInfo("corrosion phase: no items to corrode, moving on");
+            return Finish(loud);
+        }
+    }
+
+    nextDelay = 0.5f;
+    return TickResult.InProgress;
     }
 
     private static ComboBoxButton MainRecipeCombo()
