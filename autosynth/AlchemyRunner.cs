@@ -208,48 +208,43 @@ internal sealed class AlchemyRunner
 
     private TickResult TickSettle(UI_Cube cube, bool loud, ref float nextDelay)
     {
-    if (cube == null) return Finish(loud);
+        if (cube == null) return Finish(loud);
 
-    var popup = cube._autoTriggerResultPopup;
-    var root = popup != null ? popup._rootObject : null;
-    bool popupVisible = root != null && root.activeInHierarchy;
+        var popup = cube._autoTriggerResultPopup;
+        var root = popup != null ? popup._rootObject : null;
+        bool popupVisible = root != null && root.activeInHierarchy;
 
-    if (popupVisible)
-    {
-        if (!_confirmClicked && popup._confirmButton != null)
+        if (popupVisible)
         {
-            GameInterop.Click(popup._confirmButton, "corrosion result confirm", loud);
-            _confirmClicked = true;
+            if (!_confirmClicked && popup._confirmButton != null)
+            {
+                GameInterop.Click(popup._confirmButton, "corrosion result confirm", loud);
+                _confirmClicked = true;
+            }
+            nextDelay = 0.5f;
+            return TickResult.InProgress;
         }
-        nextDelay = 0.5f;
-        return TickResult.InProgress;
-    }
 
-    // 確認ボタンを押した後にポップアップが閉じたら完了
-    if (_confirmClicked)
-    {
-        if (loud) AutoSynthPlugin.Logger.LogInfo("corrosion phase: result confirmed and closed");
-        _step = Step.Restore;
-        return TickResult.InProgress;
-    }
-
-    // 対象アイテムが0個で結果ポップアップが出なかった場合のフォールバック（4秒待機）
-    if (Time.unscaledTime - _triggeredAt >= 4.0f)
-    {
-        var progress = cube._autoSynthesisProgress;
-        bool running = progress != null && progress.gameObject.activeInHierarchy;
-        if (!running)
+        // 確認ボタンを押した後にポップアップが閉じたら完了
+        if (_confirmClicked)
         {
-            if (loud) AutoSynthPlugin.Logger.LogInfo("corrosion phase: no items to corrode, cancelling and moving on");
-            GameInterop.Click(cube.toggleButton_Trigger, "corrosion cancel", loud);
+            if (loud) AutoSynthPlugin.Logger.LogInfo("corrosion phase: result confirmed and closed");
+            _step = Step.Restore;
+            return TickResult.InProgress;
+        }
+
+        // 対象アイテムが0個で結果ポップアップが出なかった場合（3秒待機して無条件で次へ進む）
+        if (Time.unscaledTime - _triggeredAt >= 3.0f)
+        {
+            AutoSynthPlugin.Logger.LogInfo("corrosion phase: no result popup after 3s (0 items), moving on");
+            _corrodedThisCycle = 0; // 0個だったのでカウントを0に戻す
             _step = Step.Restore;
             nextDelay = AutoSynthPlugin.AfterFillDelay;
             return TickResult.InProgress;
         }
-    }
 
-    nextDelay = 0.5f;
-    return TickResult.InProgress;
+        nextDelay = 0.5f;
+        return TickResult.InProgress;
     }
 
     private TickResult TickRestore(bool loud, ref float nextDelay)
